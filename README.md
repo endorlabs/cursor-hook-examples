@@ -1,10 +1,6 @@
-
- bit 
 # Building a malware package "firewall" for Cursor 
 
-
 Block cursor from installing or using malware packages using Endor Labs and cursor's hooks system
-
 
 Uses three hooks: 
 - *beforeShellExecution*: this is executed before Cursor runs a command. This picks up if the command is trying to instal a package, looks up the package in Endors malware feed to check if it is malware, and if yes returns a deny to the agent, so the action is blocked 
@@ -19,4 +15,4 @@ Status:
 
 Does it work?
 - it does, but there is a gap after the file is written and before the end of the session, during this time the agent does not know it added malware and may do something weird with it (but if it tries to install it we will block it) 
-- the ability to return a message to the agent from the hook is very neat. In this way you can really guarantee that the agent will do something you want, unlike the instructions/commands/readme.mds etc that the model may or may not follow.
+- the ability to return a message to the agent from the hook is very neat. In this way you can really guarantee that the agent will do something you want, unlike the instructions/commands/readme.mds etc that the model may or may not follow. This can be used in other use cases most likely. We may be even able to ask them to add this agent feedback in the afterFileEdit hook 
