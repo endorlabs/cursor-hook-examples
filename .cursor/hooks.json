@@ -1,0 +1,20 @@
+{
+    "version": 1,
+    "hooks": {
+        "beforeShellExecution": [
+            {
+                 "command": "./hooks/shell-malware-audit-hook.sh"
+            }
+        ],
+        "afterFileEdit": [
+            {
+                "command": "./hooks/malware-audit-hook.sh"
+            }
+        ],
+        "stop": [
+            {
+                "command": "./hooks/session-end.sh"
+            }
+        ]
+    }
+}
