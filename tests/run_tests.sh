@@ -198,8 +198,8 @@ test_shell_hook() {
         fi
     else
         # Non-package commands don't output JSON
-        if [[ "$expected_permission" == "skip" && $exit_code -eq 0 ]]; then
-            test_pass "$test_name (skipped as expected)"
+        if [[ "$expected_permission" == "allow" && $exit_code -eq 0 ]]; then
+            test_pass "$test_name (allowed as expected)"
         else
             test_fail "$test_name (unexpected output format)"
         fi
@@ -209,13 +209,13 @@ test_shell_hook() {
 run_shell_hook_tests() {
     header "Testing preToolExecution Hook (shell-malware-audit-hook.sh)"
     
-    log "${YELLOW}Testing command detection (non-package commands should skip)${NC}"
+    log "${YELLOW}Testing command detection (non-package commands should allow)${NC}"
     
     # Non-package commands should be skipped
-    test_shell_hook "Skip ls command" "ls -la" "skip"
-    test_shell_hook "Skip cd command" "cd /tmp" "skip"
-    test_shell_hook "Skip git command" "git status" "skip"
-    test_shell_hook "Skip echo command" "echo hello" "skip"
+    test_shell_hook "Skip ls command" "ls -la" "allow"
+    test_shell_hook "Skip cd command" "cd /tmp" "allow"
+    test_shell_hook "Skip git command" "git status" "allow"
+    test_shell_hook "Skip echo command" "echo hello" "allow"
     
     log ""
     log "${YELLOW}Testing npm commands${NC}"
