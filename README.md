@@ -16,3 +16,8 @@ Status:
 Does it work?
 - it does, but there is a gap after the file is written and before the end of the session, during this time the agent does not know it added malware and may do something weird with it (but if it tries to install it we will block it) 
 - the ability to return a message to the agent from the hook is very neat. In this way you can really guarantee that the agent will do something you want, unlike the instructions/commands/readme.mds etc that the model may or may not follow. This can be used in other use cases most likely. We may be even able to ask them to add this agent feedback in the afterFileEdit hook 
+
+What is covered?
+- cursor adds malicious package to a manifest. This can be triggered by cursor finding the latest version of a dependency that is malware, or through a prompt injection type of attack (somebody submits a malicious github issue)
+- cursor tries to install a malicious package. This can be triggered the same way as above 
+- cursor executes something like `pnpm install` and a malicious package is somewhere in the dependencies (as described in https://trigger.dev/blog/shai-hulud-postmortem). This currently will not be detected/blocked. One way to make it work is to use the *beforeShellExecution* hook to detect the install command, and at that point read and check the manifest files for malware dependencies (either the -lock file or package.json) and if malware packages are found, block the install. (need more details)
