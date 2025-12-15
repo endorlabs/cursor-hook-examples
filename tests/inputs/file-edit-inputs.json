@@ -1,0 +1,109 @@
+{
+  "description": "Test inputs for afterFileEdit hook (malware-audit-hook.sh)",
+  "test_cases": [
+    {
+      "name": "nodejs_clean",
+      "description": "Clean Node.js package.json",
+      "input": {
+        "file_path": "package.json",
+        "edits": [
+          {
+            "new_string": "{\"dependencies\": {\"express\": \"^4.18.2\", \"lodash\": \"^4.17.21\"}}"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "nodejs_malicious",
+      "description": "Node.js package.json with known malicious package (nyc-config)",
+      "input": {
+        "file_path": "package.json",
+        "edits": [
+          {
+            "new_string": "{\"dependencies\": {\"nyc-config\": \"0.9.0\"}}"
+          }
+        ]
+      },
+      "expected_exit_code": 1
+    },
+    {
+      "name": "python_clean",
+      "description": "Clean Python requirements.txt",
+      "input": {
+        "file_path": "requirements.txt",
+        "edits": [
+          {
+            "new_string": "requests==2.31.0\nflask==3.0.0\ndjango==5.0"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "go_clean",
+      "description": "Clean Go go.mod",
+      "input": {
+        "file_path": "go.mod",
+        "edits": [
+          {
+            "new_string": "module example.com/test\n\ngo 1.21\n\nrequire (\n\tgithub.com/gin-gonic/gin v1.9.1\n)"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "rust_clean",
+      "description": "Clean Rust Cargo.toml",
+      "input": {
+        "file_path": "Cargo.toml",
+        "edits": [
+          {
+            "new_string": "[dependencies]\ntokio = \"1.35.0\"\nserde = \"1.0.193\""
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "php_clean",
+      "description": "Clean PHP composer.json",
+      "input": {
+        "file_path": "composer.json",
+        "edits": [
+          {
+            "new_string": "{\"require\": {\"laravel/framework\": \"^10.0\", \"guzzlehttp/guzzle\": \"^7.8\"}}"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "non_dependency_file",
+      "description": "Non-dependency file should be skipped",
+      "input": {
+        "file_path": "main.ts",
+        "edits": [
+          {
+            "new_string": "console.log('hello world');"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    },
+    {
+      "name": "nested_path",
+      "description": "Nested path package.json",
+      "input": {
+        "file_path": "frontend/app/package.json",
+        "edits": [
+          {
+            "new_string": "{\"dependencies\": {\"react\": \"^18.2.0\"}}"
+          }
+        ]
+      },
+      "expected_exit_code": 0
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+[build-system]
+requires = ["poetry-core>=1.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[project]
+name = "test-python-project"
+version = "1.0.0"
+description = "Test Python project for malware audit hook testing"
+requires-python = ">=3.9"
+dependencies = [
+    "requests>=2.31.0",
+    "flask>=3.0.0",
+    "pydantic>=2.5.0",
+    "httpx>=0.25.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4.0",
+    "black>=23.12.0",
+    "mypy>=1.7.0",
+]
+
+[tool.poetry]
+name = "test-python-project"
+version = "1.0.0"
+description = "Test Python project for malware audit hook testing"
+authors = ["Test Author <test@example.com>"]
+
+[tool.poetry.dependencies]
+python = "^3.9"
+requests = "^2.31.0"
+flask = "^3.0.0"
+pydantic = "^2.5.0"
+httpx = "^0.25.0"
+
+[tool.poetry.group.dev.dependencies]
+pytest = "^7.4.0"
+black = "^23.12.0"
+mypy = "^1.7.0"

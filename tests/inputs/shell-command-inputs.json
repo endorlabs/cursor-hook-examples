@@ -1,0 +1,201 @@
+{
+  "description": "Test inputs for preToolExecution hook (shell-malware-audit-hook.sh)",
+  "test_cases": {
+    "npm": [
+      {
+        "name": "npm_install_clean",
+        "command": "npm install express@4.18.2",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "npm_i_shorthand",
+        "command": "npm i lodash@4.17.21",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "npm_add",
+        "command": "npm add axios@1.6.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "npm_malicious",
+        "command": "npm install nyc-config@0.9.0",
+        "expected_permission": "deny"
+      }
+    ],
+    "yarn": [
+      {
+        "name": "yarn_add_clean",
+        "command": "yarn add react@18.2.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "yarn_add_typescript",
+        "command": "yarn add typescript@5.3.2",
+        "expected_permission": "allow"
+      }
+    ],
+    "pnpm": [
+      {
+        "name": "pnpm_add_clean",
+        "command": "pnpm add vue@3.3.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "pnpm_install",
+        "command": "pnpm install esbuild@0.19.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "pnpm_i_shorthand",
+        "command": "pnpm i vite@5.0.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "bun": [
+      {
+        "name": "bun_add_clean",
+        "command": "bun add elysia@0.8.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "bun_install",
+        "command": "bun install hono@3.11.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "pip": [
+      {
+        "name": "pip_install_clean",
+        "command": "pip install requests==2.31.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "pip3_install",
+        "command": "pip3 install flask==3.0.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "python_m_pip",
+        "command": "python -m pip install django==5.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "python3_m_pip",
+        "command": "python3 -m pip install numpy==1.26.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "poetry": [
+      {
+        "name": "poetry_add_at",
+        "command": "poetry add requests@2.31.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "poetry_add_equals",
+        "command": "poetry add flask==3.0.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "pipenv": [
+      {
+        "name": "pipenv_install",
+        "command": "pipenv install requests==2.31.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "uv": [
+      {
+        "name": "uv_pip_install",
+        "command": "uv pip install requests==2.31.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "uv_add",
+        "command": "uv add flask==3.0.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "go": [
+      {
+        "name": "go_get",
+        "command": "go get github.com/gin-gonic/gin@v1.9.1",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "go_install",
+        "command": "go install github.com/spf13/cobra/cobra@v1.8.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "cargo": [
+      {
+        "name": "cargo_add",
+        "command": "cargo add serde@1.0.193",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "cargo_install",
+        "command": "cargo install tokio@1.35.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "cargo_add_version_flag",
+        "command": "cargo add clap --version 4.4.11",
+        "expected_permission": "allow"
+      }
+    ],
+    "composer": [
+      {
+        "name": "composer_require",
+        "command": "composer require laravel/framework:10.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "composer_require_guzzle",
+        "command": "composer require guzzlehttp/guzzle:7.8",
+        "expected_permission": "allow"
+      }
+    ],
+    "maven": [
+      {
+        "name": "mvn_dependency_get",
+        "command": "mvn dependency:get -Dartifact=org.springframework:spring-core:6.1.0",
+        "expected_permission": "allow"
+      },
+      {
+        "name": "mvn_dependency_get_jackson",
+        "command": "mvn dependency:get -Dartifact=com.fasterxml.jackson.core:jackson-databind:2.16.0",
+        "expected_permission": "allow"
+      }
+    ],
+    "non_package_commands": [
+      {
+        "name": "ls_command",
+        "command": "ls -la",
+        "expected_result": "skip"
+      },
+      {
+        "name": "git_command",
+        "command": "git status",
+        "expected_result": "skip"
+      },
+      {
+        "name": "cd_command",
+        "command": "cd /tmp",
+        "expected_result": "skip"
+      },
+      {
+        "name": "npm_without_version",
+        "command": "npm install express",
+        "expected_result": "skip"
+      },
+      {
+        "name": "pip_without_version",
+        "command": "pip install requests",
+        "expected_result": "skip"
+      }
+    ]
+  }
+}
