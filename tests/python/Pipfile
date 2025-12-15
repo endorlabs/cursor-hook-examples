@@ -18,3 +18,4 @@ mypy = "==1.7.1"
 
 [requires]
 python_version = "3.11"
+

@@ -25,3 +25,4 @@ tokio-test = "0.4.3"
 [profile.release]
 opt-level = 3
 lto = true
+

@@ -34,17 +34,17 @@ header() {
 
 test_pass() {
     log "${GREEN}✓ PASS: $1${NC}"
-    ((TESTS_PASSED++))
+    ((++TESTS_PASSED))
 }
 
 test_fail() {
     log "${RED}✗ FAIL: $1${NC}"
-    ((TESTS_FAILED++))
+    ((++TESTS_FAILED))
 }
 
 test_skip() {
     log "${YELLOW}⏭ SKIP: $1${NC}"
-    ((TESTS_SKIPPED++))
+    ((++TESTS_SKIPPED))
 }
 
 # Check prerequisites
@@ -90,6 +90,7 @@ test_file_edit_hook() {
     json_input=$(jq -n --arg fp "$file_path" --arg fc "$file_content" '{file_path: $fp, edits: [{new_string: $fc}]}')
     
     local exit_code=0
+    echo $json_input
     echo "$json_input" | "$HOOKS_DIR/malware-audit-hook.sh" > /dev/null 2>&1 || exit_code=$?
     
     if [[ "$exit_code" == "$expected_exit" ]]; then
@@ -378,3 +379,4 @@ main() {
 }
 
 main "$@"
+
