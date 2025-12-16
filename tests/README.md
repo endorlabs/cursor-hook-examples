@@ -159,10 +159,8 @@ These packages are known to contain malware and can be used to test the detectio
 | Ecosystem | Package | Version | Notes |
 |-----------|---------|---------|-------|
 | npm | `nyc-config` | `0.9.0` | Exfiltrates environment variables |
-| npm | `ua-parser-js` | `0.7.29` | Compromised version |
-| pypi | `ctx` | `2.1` | Steals AWS credentials |
 
-⚠️ **Warning**: Never actually install these packages! They are for testing detection only.
+⚠️ **Warning**: Never actually install these packages! They are for testing detection only. 
 
 ## Expected Results
 
