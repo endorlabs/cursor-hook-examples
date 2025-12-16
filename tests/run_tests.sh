@@ -86,9 +86,11 @@ test_file_edit_hook() {
     local file_content="$3"
     local expected_exit="$4"
     
+    local generation_id="test-gen-$(date +%s)-$$"
     local json_input
-    json_input=$(jq -n --arg fp "$file_path" --arg fc "$file_content" '{file_path: $fp, edits: [{new_string: $fc}]}')
+    json_input=$(jq -n --arg fp "$file_path" --arg fc "$file_content" --arg gid "$generation_id" '{file_path: $fp, generation_id: $gid, edits: [{new_string: $fc}]}')
     
+    log "${YELLOW}json input is $json_input${NC}"
     local exit_code=0
     echo "$json_input" | "$HOOKS_DIR/malware-audit-hook.sh" > /dev/null 2>&1 || exit_code=$?
     
@@ -180,8 +182,9 @@ test_shell_hook() {
     local command="$2"
     local expected_permission="$3"
     
+    local generation_id="test-gen-$(date +%s)-$$"
     local json_input
-    json_input=$(jq -n --arg cmd "$command" '{command: $cmd}')
+    json_input=$(jq -n --arg cmd "$command" --arg gid "$generation_id" '{command: $cmd, generation_id: $gid}')
     
     local output
     local exit_code=0
