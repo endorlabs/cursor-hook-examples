@@ -90,7 +90,6 @@ test_file_edit_hook() {
     local json_input
     json_input=$(jq -n --arg fp "$file_path" --arg fc "$file_content" --arg gid "$generation_id" '{file_path: $fp, generation_id: $gid, edits: [{new_string: $fc}]}')
     
-    log "${YELLOW}json input is $json_input${NC}"
     local exit_code=0
     echo "$json_input" | "$HOOKS_DIR/malware-audit-hook.sh" > /dev/null 2>&1 || exit_code=$?
     
