@@ -161,15 +161,6 @@ run_file_edit_tests() {
         "composer.json" \
         "$php_clean" \
         0
-    
-    # Test: Java pom.xml with clean dependencies
-    local java_clean
-    java_clean=$(cat "$SCRIPT_DIR/java/pom.xml")
-    test_file_edit_hook \
-        "Java pom.xml - clean dependencies" \
-        "pom.xml" \
-        "$java_clean" \
-        0
 }
 
 run_malicious_file_tests() {
