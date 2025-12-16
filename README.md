@@ -2,12 +2,18 @@
 
 This repository contains a comprehensive set of Cursor hooks that audit dependencies for malware using Endor Labs' security scanning capabilities.
 
+## The problem
+
+Malware packages have become a increasingly popular attack vector recently with multiple high profile incidents in just a few months. 
+<ADD MORE, STEAL FROM THE BLOG>
+
+
 ## Overview
 
 The hooks provide multi-layered malware detection by monitoring:
 1. **File edits** to dependency manifests
 2. **Shell commands** that install packages
-3. **Session summaries** that report detected malware
+3. **Session summaries** that report detected malware to Cursor's agent
 
 This defense-in-depth approach ensures malicious packages are caught whether they're added through manifest edits or direct CLI installation.
 
@@ -19,14 +25,14 @@ This defense-in-depth approach ensures malicious packages are caught whether the
 
 **Purpose**: Scans dependency manifest files after any edit operation.
 
-**Trigger**: Fires after any file edit to dependency manifests (package.json, requirements.txt, go.mod, etc.)
+**Trigger**: The hook executes after each file edit operation. The logic in the hook kicks in only after edits to dependency manifests (package.json, requirements.txt, go.mod, etc.)
 
 **Behavior**:
 - Extracts dependencies from the edited file content
 - Queries Endor Labs' malware database for each dependency
-- Blocks the edit if malware is detected (exit code 1)
-- Allows clean edits to proceed (exit code 0)
-- Records detected malware packages to `./malware_detected_packages_<generation_id>.txt`
+- Since this is an afterFileEdit hook, the edit has already occurred and can not be blocked.
+- Records detected malware packages to `./malware_detected_packages_<generation_id>.txt` this file will be picked up by the `stop` hook and its 
+contents will be reported to Cursor's agent. 
 
 **Input** (JSON via stdin):
 ```json
@@ -40,17 +46,17 @@ This defense-in-depth approach ensures malicious packages are caught whether the
 ```
 
 **Output**:
-- Exit code 0: Edit allowed
-- Exit code 1: Edit blocked (malware detected)
+- Exit code 0: Edit allowed (but this does not have any impact)
+- Exit code 1: Edit blocked (malware detected) (has no impact)
 - Status messages to stderr
 
 ---
 
-### 2. preToolExecution Hook (`shell-malware-audit-hook.sh`)
+### 2. beforeShellExecution Hook (`shell-malware-audit-hook.sh`)
 
-**Purpose**: Intercepts package installation commands before execution to scan packages for malware.
+**Purpose**: Intercepts package installation commands before execution to ensure that the packages are not known malware.
 
-**Trigger**: Fires before any shell command execution
+**Trigger**: Fires before any shell command execution. The logic in the hook activates only if it is a package installation command for the supported package managers. 
 
 **Supported Package Managers**:
 - **JavaScript**: npm, yarn, pnpm, bun
@@ -63,7 +69,7 @@ This defense-in-depth approach ensures malicious packages are caught whether the
 **Behavior**:
 - Parses commands to detect package installation patterns across all supported package managers
 - Skips non-installation commands
-- Queries Endor Labs' malware database for the package
+- Queries Endor Labs' malware database for the package(s) being installed
 - Denies command execution if malware is detected
 - Allows clean packages to be installed
 
@@ -101,7 +107,7 @@ This defense-in-depth approach ensures malicious packages are caught whether the
 
 ---
 
-### 3. sessionEnd Hook (`session-end.sh`)
+### 3. stop Hook (`session-end.sh`)
 
 **Purpose**: Reports any malware detected during the session via a followup message.
 
@@ -226,24 +232,12 @@ Hooks allow operations to continue when:
    
    # Install endorctl from Endor Labs (ESSENTIAL - hooks won't work without it)
    # Follow Endor Labs installation instructions
-   # https://docs.endorlabs.com/
+   # https://docs.api.staging.endorlabs.com/endorctl/install-and-configure/
    ```
 
 3. **Configure endorctl authentication**:
    
-   The hooks use `endorctl` directly for API calls. Configure authentication using one of these methods:
-   
-   ```bash
-   # Option 1: Interactive login (recommended for development)
-   endorctl login
-   
-   # Option 2: Environment variables (recommended for CI/CD)
-   export ENDOR_NAMESPACE=your-namespace
-   export ENDOR_API_KEY=your-api-key
-   export ENDOR_API_SECRET=your-api-secret
-   ```
-   
-   See the [endorctl documentation](https://docs.endorlabs.com/) for more authentication options.
+   The hooks use `endorctl` directly for API calls. Instal `endorctl`  and setup authentication according to the [endorctl documentation](https://docs.api.staging.endorlabs.com/endorctl/install-and-configure/). In particular follow the `endorctl init` method
 
 4. **Configure Cursor hooks** by creating `~/.cursor/hooks/hooks.json`:
    ```json
@@ -255,7 +249,7 @@ Hooks allow operations to continue when:
            "command": "~/.cursor/hooks/malware-audit-hook.sh"
          }
        ],
-       "preToolExecution": [
+       "beforeShellExecution": [
          {
            "command": "~/.cursor/hooks/shell-malware-audit-hook.sh",
            "tools": ["terminal"]
@@ -284,7 +278,7 @@ echo '{"file_path": "package.json", "generation_id": "test-123", "edits": [{"new
 echo '{"file_path": "package.json", "generation_id": "test-123", "edits": [{"new_string": "{\"dependencies\": {\"nyc-config\": \"0.9.0\"}}"}]}' | ./malware-audit-hook.sh
 ```
 
-### Test preToolExecution Hook
+### Test beforeShellExecution Hook
 
 ```bash
 # Test with clean packages across different package managers
@@ -341,7 +335,7 @@ Scanning 1 dependencies for malware using Endor Labs...
 ❌ BLOCKING: Malware detected in dependencies. Edit operation cancelled.
 ```
 
-### preToolExecution - Command Blocked
+### beforeShellExecution - Command Blocked
 ```json
 {
   "permission": "deny",
@@ -362,17 +356,17 @@ Scanning 1 dependencies for malware using Endor Labs...
 | File | Hook Type | Description |
 |------|-----------|-------------|
 | `malware-audit-hook.sh` | afterFileEdit | Scans edited dependency files |
-| `shell-malware-audit-hook.sh` | preToolExecution | Intercepts package installation commands |
+| `shell-malware-audit-hook.sh` | beforeShellExecution | Intercepts package installation commands |
 | `session-end.sh` | sessionEnd | Reports session malware summary |
 | `hooks.json` | Configuration | Cursor hooks configuration |
-| `README-malware-hook.md` | Documentation | This file |
+| `README.md` | Documentation | This file |
 
 ## Requirements
 
 - Bash 4.0 or later
 - `jq` for JSON parsing
 - `endorctl` CLI tool from Endor Labs for malware detection (**ESSENTIAL**)
-- Valid Endor Labs authentication (via `endorctl login` or environment variables)
+- Valid Endor Labs authentication
 
 ## Security Considerations
 
@@ -425,7 +419,7 @@ set -x  # Add this line for debug output
 │                       └──────────────┘                          │
 │                                                                  │
 │   ┌─────────────┐    ┌──────────────────┐    ┌──────────────┐  │
-│   │ pkg install │───▶│ preToolExecution │───▶│ Endor Labs   │  │
+│   │ pkg install │───▶│ beforeShellExec  │───▶│ Endor Labs   │  │
 │   │ command     │    │ Hook             │    │ API          │  │
 │   └─────────────┘    └──────────────────┘    └──────────────┘  │
 │                              │                       │          │
