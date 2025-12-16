@@ -232,12 +232,12 @@ Hooks allow operations to continue when:
    
    # Install endorctl from Endor Labs (ESSENTIAL - hooks won't work without it)
    # Follow Endor Labs installation instructions
-   # https://docs.api.staging.endorlabs.com/endorctl/install-and-configure/
+   # https://docs.api.endorlabs.com/endorctl/install-and-configure/
    ```
 
 3. **Configure endorctl authentication**:
    
-   The hooks use `endorctl` directly for API calls. Instal `endorctl`  and setup authentication according to the [endorctl documentation](https://docs.api.staging.endorlabs.com/endorctl/install-and-configure/). In particular follow the `endorctl init` method
+   The hooks use `endorctl` directly for API calls. Instal `endorctl`  and setup authentication according to the [endorctl documentation](https://docs.api.endorlabs.com/endorctl/install-and-configure/). In particular follow the `endorctl init` method
 
 4. **Configure Cursor hooks** by creating `~/.cursor/hooks/hooks.json`:
    ```json
@@ -405,34 +405,34 @@ set -x  # Add this line for debug output
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
-│                     Cursor Agent Session                         │
+│                     Cursor Agent Session                        │
 ├─────────────────────────────────────────────────────────────────┤
-│                                                                  │
-│   ┌─────────────┐    ┌──────────────────┐    ┌──────────────┐  │
-│   │ File Edit   │───▶│ afterFileEdit    │───▶│ Endor Labs   │  │
-│   │ (manifest)  │    │ Hook             │    │ API          │  │
-│   └─────────────┘    └──────────────────┘    └──────────────┘  │
+│                                                                 │
+│   ┌─────────────┐    ┌──────────────────┐    ┌──────────────┐   │
+│   │ File Edit   │───▶│ afterFileEdit    │───▶│ Endor Labs   │   │
+│   │ (manifest)  │    │ Hook             │    │ API          │   │
+│   └─────────────┘    └──────────────────┘    └──────────────┘   │
 │                              │                       │          │
 │                              ▼                       │          │
 │                       ┌──────────────┐               │          │
 │                       │ Block/Allow  │◀──────────────┘          │
 │                       └──────────────┘                          │
-│                                                                  │
-│   ┌─────────────┐    ┌──────────────────┐    ┌──────────────┐  │
-│   │ pkg install │───▶│ beforeShellExec  │───▶│ Endor Labs   │  │
-│   │ command     │    │ Hook             │    │ API          │  │
-│   └─────────────┘    └──────────────────┘    └──────────────┘  │
+│                                                                 │
+│   ┌─────────────┐    ┌──────────────────┐    ┌──────────────┐   │
+│   │ pkg install │───▶│ beforeShellExec  │───▶│ Endor Labs   │   │
+│   │ command     │    │ Hook             │    │ API          │   │
+│   └─────────────┘    └──────────────────┘    └──────────────┘   │
 │                              │                       │          │
 │                              ▼                       │          │
 │                       ┌──────────────┐               │          │
 │                       │ Deny/Allow   │◀──────────────┘          │
 │                       └──────────────┘                          │
-│                                                                  │
+│                                                                 │
 │   ┌─────────────┐    ┌──────────────────┐                       │
-│   │ Session End │───▶│ sessionEnd       │───▶ Followup Message │
+│   │ Session End │───▶│ sessionEnd       │───▶ Followup Message  │
 │   │             │    │ Hook             │                       │
 │   └─────────────┘    └──────────────────┘                       │
-│                                                                  │
+│                                                                 │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
