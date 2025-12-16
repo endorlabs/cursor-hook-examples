@@ -3,17 +3,17 @@
     "hooks": {
         "beforeShellExecution": [
             {
-                 "command": "./hooks/shell-malware-audit-hook.sh"
+                 "command": "./.cursor/hooks/shell-malware-audit-hook.sh"
             }
         ],
         "afterFileEdit": [
             {
-                "command": "./hooks/malware-audit-hook.sh"
+                "command": "./.cursor/hooks/malware-audit-hook.sh"
             }
         ],
         "stop": [
             {
-                "command": "./hooks/session-end.sh"
+                "command": "./.cursor/hooks/session-end.sh"
             }
         ]
     }

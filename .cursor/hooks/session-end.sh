@@ -1,4 +1,7 @@
 #!/bin/bash
+# Read JSON input from stdin
+local json_input
+json_input=$(cat)
 
 # called at the end of a cursor session
 # checks if malware was detected in the session and if so notifies the agent
