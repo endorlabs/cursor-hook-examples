@@ -172,6 +172,29 @@ run_file_edit_tests() {
         0
 }
 
+run_malicious_file_tests() {
+    header "Testing Malicious Package Detection (requires endorctl)"
+    
+    # Check if endorctl is available
+    if ! command -v endorctl &> /dev/null; then
+        test_skip "Node.js package.json - malicious package (nyc-config) - endorctl not installed"
+        test_skip "Python requirements.txt - malicious package (ctx) - endorctl not installed"
+        return
+    fi
+    
+    log "${YELLOW}Testing malicious package detection with Endor Labs API${NC}"
+    log ""
+    
+    # Test: Node.js package.json with malicious package (nyc-config)
+    local nodejs_malicious
+    nodejs_malicious=$(cat "$SCRIPT_DIR/nodejs/package-malicious.json")
+    test_file_edit_hook \
+        "Node.js package.json - MALICIOUS package (nyc-config@0.9.0)" \
+        "package.json" \
+        "$nodejs_malicious" \
+        1
+}
+
 # ============================================================================
 # preToolExecution Hook Tests (shell-malware-audit-hook.sh)
 # ============================================================================
@@ -361,6 +384,7 @@ main() {
     check_prerequisites
     
     run_file_edit_tests
+    run_malicious_file_tests
     run_shell_hook_tests
     
     # Summary
