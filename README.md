@@ -1,11 +1,21 @@
-# Malware Security Hooks for Cursor Agent
+# Protecting Cursor users from Malware Packages using Hooks
 
 This repository contains a comprehensive set of Cursor hooks that audit dependencies for malware using Endor Labs' security scanning capabilities.
 
-## The problem
+## OSS malware is a major software supply chain risk, and AI is now the custodian of the problem
 
-Malware packages have become a increasingly popular attack vector recently with multiple high profile incidents in just a few months. 
-<ADD MORE, STEAL FROM THE BLOG>
+Open source software malware is no longer rare. We hear about it in the news regularly. 
+Empirical research analyzing malicious packages in the wild shows that attackers overwhelmingly target popular ecosystems with high install velocity and low human scrutiny. 
+Studies have found that the number of reported malware advisories in the open source ecosystem is growing with attackers heavily targeting npm and the PyPI ecosystems.
+
+Humans had to be conscious of the software they reused. With the growing trust of AI the same level of conscious decision making no longer applies.
+
+Large portions of OSS malware execute at install time via setup scripts, lifecycle hooks, or initialization logic. One mistaken dependency can compromise a developers machine in an instant.  In AI-assisted workflows, that mistake can be made automatically.
+
+If an AI assistant adds a dependency to package.json or requirements.txt, the risk may be introduced immediately. When npm install or pip install runs, the malware may already be executing. Malicious packages initially deceive developers and users to download and install them and then execute subsequent behaviors, such as implanting backdoors, stealing sensitive information, and downloading and executing payloads without user permission.
+
+This is why pre-install interception matters.
+
 
 
 ## Overview
