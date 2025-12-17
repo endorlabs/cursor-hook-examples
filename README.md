@@ -59,12 +59,12 @@ contents will be reported to Cursor's agent.
 **Trigger**: Fires before any shell command execution. The logic in the hook activates only if it is a package installation command for the supported package managers. 
 
 **Supported Package Managers**:
-- **JavaScript**: npm, yarn, pnpm, bun
-- **Python**: pip, poetry, pipenv, uv
+- **JavaScript/Node.js**: npm, yarn, pnpm, bun
+- **Python**: pip, pip3, poetry, pipenv, uv
 - **Go**: go get, go install
 - **Rust**: cargo add, cargo install
 - **PHP**: composer require
-- **Java**: mvn dependency:get
+- **Java/Maven**: mvn dependency:get
 
 **Behavior**:
 - Parses commands to detect package installation patterns across all supported package managers
@@ -90,20 +90,21 @@ contents will be reported to Cursor's agent.
 ```
 
 **Supported Command Patterns**:
-| Package Manager | Command Pattern |
-|----------------|-----------------|
-| npm | `npm install <package>@<version>` |
-| yarn | `yarn add <package>@<version>` |
-| pnpm | `pnpm add <package>@<version>` |
-| bun | `bun add <package>@<version>` |
-| pip | `pip install <package>==<version>` |
-| poetry | `poetry add <package>@<version>` |
-| pipenv | `pipenv install <package>==<version>` |
-| uv | `uv pip install <package>==<version>` |
-| go | `go get <package>@<version>` |
-| cargo | `cargo add <package>@<version>` |
-| composer | `composer require <package>:<version>` |
-| maven | `mvn -Dartifact=<groupId>:<artifactId>:<version>` |
+| Package Manager | Command Pattern | Ecosystem |
+|----------------|-----------------|-----------|
+| npm | `npm install\|i\|add <package>@<version>` | npm |
+| yarn | `yarn add <package>@<version>` | npm |
+| pnpm | `pnpm add\|install\|i <package>@<version>` | npm |
+| bun | `bun add\|install\|i <package>@<version>` | npm |
+| pip | `pip\|pip3 install <package>==<version>` | pypi |
+| pip (via python) | `python -m pip install <package>==<version>` | pypi |
+| poetry | `poetry add <package>@<version>` or `<package>==<version>` | pypi |
+| pipenv | `pipenv install <package>==<version>` | pypi |
+| uv | `uv pip install <package>==<version>` or `uv add <package>==<version>` | pypi |
+| go | `go get\|install <package>@<version>` | go |
+| cargo | `cargo add\|install <package>@<version>` or `--version <version>` | cargo |
+| composer | `composer require <package>:<version>` | packagist |
+| maven | `mvn ... -Dartifact=<groupId>:<artifactId>:<version>` | maven |
 
 ---
 
@@ -129,40 +130,24 @@ contents will be reported to Cursor's agent.
 
 ---
 
-## Supported File Types (afterFileEdit)
+## Supported Manifest Files (afterFileEdit)
 
-The afterFileEdit hook triggers on changes to these dependency manifest files:
+The afterFileEdit hook scans these dependency manifest files for malware:
 
-**Node.js:**
-- `**/package.json`
-- `**/package-lock.json`
-- `**/yarn.lock`
-- `**/pnpm-lock.yaml`
+| Manifest File | Ecosystem | Dependencies Extracted |
+|--------------|-----------|----------------------|
+| `package.json` | npm | `dependencies`, `devDependencies` |
+| `package-lock.json` | npm | (detected but limited parsing) |
+| `requirements.txt` | pypi | Package names with versions |
+| `go.mod` | go | Module dependencies |
+| `Cargo.toml` | cargo | Crate dependencies |
+| `pom.xml` | maven | `<dependency>` blocks |
+| `composer.json` | packagist | `require` dependencies |
 
-**Python:**
-- `**/requirements.txt`
-- `**/Pipfile`
-- `**/Pipfile.lock`
-- `**/pyproject.toml`
-- `**/poetry.lock`
-
-**Go:**
-- `**/go.mod`
-- `**/go.sum`
-
-**Rust:**
-- `**/Cargo.toml`
-- `**/Cargo.lock`
-
-**Java:**
-- `**/pom.xml`
-- `**/build.gradle`
-- `**/build.gradle.kts`
-- `**/gradle.lockfile`
-
-**PHP:**
-- `**/composer.json`
-- `**/composer.lock`
+**Note:** The following manifest files are commonly used but **not yet supported**:
+- Lock files: `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`, `composer.lock`, `gradle.lockfile`
+- Python: `Pipfile`, `Pipfile.lock`, `pyproject.toml`
+- Java/Gradle: `build.gradle`, `build.gradle.kts`
 
 ## How It Works
 
@@ -182,16 +167,21 @@ The API returns detailed malware information including:
 
 ### Ecosystem Prefixes
 
-Dependencies are identified using ecosystem prefixes:
+Dependencies are identified using ecosystem prefixes when querying the Endor Labs API:
 
-- `go://` - Go modules
-- `mvn://` - Maven (format: `mvn://groupId:artifactId@version`)
-- `npm://` - npm packages
-- `pypi://` - PyPI packages (extras and markers stripped)
-- `cargo://` - Cargo packages
+| Prefix | Ecosystem | Example | Used By |
+|--------|-----------|---------|---------|
+| `npm://` | npm/yarn/pnpm/bun | `npm://express@4.18.0` | Both hooks |
+| `pypi://` | pip/poetry/pipenv/uv | `pypi://requests@2.31.0` | Both hooks |
+| `go://` | Go modules | `go://github.com/gin-gonic/gin@v1.9.0` | Both hooks |
+| `cargo://` | Rust crates | `cargo://serde@1.0.0` | Both hooks |
+| `maven://` | Maven (shell commands) | `maven://groupId:artifactId@version` | Shell hook |
+| `mvn://` | Maven (pom.xml edits) | `mvn://groupId:artifactId:version` | File edit hook |
+| `packagist://` | Composer/PHP | `packagist://laravel/framework@10.0.0` | Both hooks |
+
+**Note:** The following ecosystems are supported by Endor Labs but not yet implemented in these hooks:
 - `gem://` - RubyGems
-- `nuget://` - NuGet packages
-- `packagist://` - Composer packages
+- `nuget://` - NuGet (.NET)
 
 ## Security Policy
 
