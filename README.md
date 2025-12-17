@@ -1,341 +1,133 @@
-# Protecting Cursor users from Malware Packages using Hooks
+# Protecting Cursor from OSS malware (Endor Labs + hooks)
 
-This repository contains a comprehensive set of Cursor hooks that audit dependencies for malware using Endor Labs' security scanning capabilities.
+This repo provides **Cursor agent hooks** that check dependencies against **Endor Labs’ malware intelligence**. It’s designed to catch malicious packages whether they’re introduced via **manifest edits** or **package manager install commands**.
 
-## OSS malware is a major software supply chain risk, and AI is now the custodian of the problem
+- **afterFileEdit**: scan edited dependency manifests and record findings
+- **beforeShellExecution**: block installation commands that include known malware
+- **stop**: summarize any detections back to the agent at the end of the session
 
-Open source software malware is no longer rare. We hear about it in the news regularly. 
-Empirical research analyzing malicious packages in the wild shows that attackers overwhelmingly target popular ecosystems with high install velocity and low human scrutiny. 
-Studies have found that the number of reported malware advisories in the open source ecosystem is growing with attackers heavily targeting npm and the PyPI ecosystems.
+This follows the Cursor hooks spec: `https://cursor.com/docs/agent/hooks`.
 
-Humans had to be conscious of the software they reused. With the growing trust of AI the same level of conscious decision making no longer applies.
+## What’s included
 
-Large portions of OSS malware execute at install time via setup scripts, lifecycle hooks, or initialization logic. One mistaken dependency can compromise a developers machine in an instant.  In AI-assisted workflows, that mistake can be made automatically.
+| File | Hook | Purpose |
+|------|------|---------|
+| `.cursor/hooks/malware-audit-hook.sh` | `afterFileEdit` | Parse edited manifests and query Endor Labs |
+| `.cursor/hooks/shell-malware-audit-hook.sh` | `beforeShellExecution` | Detect install commands and deny known-malware packages |
+| `.cursor/hooks/session-end.sh` | `stop` | Report a session summary to the agent |
+| `.cursor/hooks.json` | config | Example Cursor hooks configuration |
 
-If an AI assistant adds a dependency to package.json or requirements.txt, the risk may be introduced immediately. When npm install or pip install runs, the malware may already be executing. Malicious packages initially deceive developers and users to download and install them and then execute subsequent behaviors, such as implanting backdoors, stealing sensitive information, and downloading and executing payloads without user permission.
+## Prerequisites
 
-This is why pre-install interception matters.
+- Cursor with hooks enabled
+- Bash + `jq`
+- `endorctl` installed and authenticated (Endor Labs)
 
+Install `endorctl` and authenticate per Endor Labs docs: `https://docs.api.endorlabs.com/endorctl/install-and-configure/`
 
+## Supported ecosystems (current)
 
-## Overview
+- **npm**: npm / yarn / pnpm / bun
+- **PyPI**: pip / pip3 / poetry / pipenv / uv
+- **Go**: `go get`, `go install`
+- **Rust**: `cargo add`, `cargo install`
+- **Packagist**: `composer require`
+- **Maven**: `mvn ... -Dartifact=...`
 
-The hooks provide multi-layered malware detection by monitoring:
-1. **File edits** to dependency manifests
-2. **Shell commands** that install packages
-3. **Session summaries** that report detected malware to Cursor's agent
+### Not yet supported (ecosystems)
 
-This defense-in-depth approach ensures malicious packages are caught whether they're added through manifest edits or direct CLI installation.
+Endor Labs supports additional ecosystems, but these hooks do not currently parse/handle them:
 
-**Note**: This implementation follows the [Cursor hooks specification](https://cursor.com/docs/agent/hooks) and integrates with Endor Labs for malware detection.
+- Ruby: RubyGems (`gem`)
+- .NET: NuGet (`nuget`)
+
+## How it works
+
+All checks call Endor Labs’ `QueryMalware` API via `endorctl`, using ecosystem-qualified package version names like `npm://express@4.18.0`:
+
+```bash
+endorctl api create -r QueryMalware -n oss \
+  -d '{"spec":{"package_version_names":{"names":["npm://package@version"]}}}'
+```
 
 ## Hooks
 
-### 1. afterFileEdit Hook (`malware-audit-hook.sh`)
+### `afterFileEdit` (`.cursor/hooks/malware-audit-hook.sh`)
 
-**Purpose**: Scans dependency manifest files after any edit operation.
+- **When it runs**: after edits to supported dependency manifests.
+- **What it does**: extracts dependencies from the edited content, queries Endor Labs, and records any malware hits to:
+  - `./malware_detected_packages_<generation_id>.txt`
+- **Notes**: this hook runs *after* the edit has already happened; it’s primarily used to **detect and report**, not to prevent the edit.
 
-**Trigger**: The hook executes after each file edit operation. The logic in the hook kicks in only after edits to dependency manifests (package.json, requirements.txt, go.mod, etc.)
+Support qualifications:
 
-**Behavior**:
-- Extracts dependencies from the edited file content
-- Queries Endor Labs' malware database for each dependency
-- Since this is an afterFileEdit hook, the edit has already occurred and can not be blocked.
-- Records detected malware packages to `./malware_detected_packages_<generation_id>.txt` this file will be picked up by the `stop` hook and its 
-contents will be reported to Cursor's agent. 
+- **File qualification**: only dependency manifests are scanned; all other files are skipped.
+- **Best-effort parsing**: unexpected formats (or invalid JSON/XML/TOML) may yield partial extraction; on errors, the hook fails open.
 
-**Input** (JSON via stdin):
-```json
-{
-  "file_path": "package.json",
-  "generation_id": "unique-session-id",
-  "edits": [
-    { "new_string": "{\"dependencies\": {\"express\": \"^4.18.0\"}}" }
-  ]
-}
-```
+Supported manifests (current):
 
-**Output**:
-- Exit code 0: Edit allowed (but this does not have any impact)
-- Exit code 1: Edit blocked (malware detected) (has no impact)
-- Status messages to stderr
-
----
-
-### 2. beforeShellExecution Hook (`shell-malware-audit-hook.sh`)
-
-**Purpose**: Intercepts package installation commands before execution to ensure that the packages are not known malware.
-
-**Trigger**: Fires before any shell command execution. The logic in the hook activates only if it is a package installation command for the supported package managers. 
-
-**Supported Package Managers**:
-- **JavaScript/Node.js**: npm, yarn, pnpm, bun
-- **Python**: pip, pip3, poetry, pipenv, uv
-- **Go**: go get, go install
-- **Rust**: cargo add, cargo install
-- **PHP**: composer require
-- **Java/Maven**: mvn dependency:get
-
-**Behavior**:
-- Parses commands to detect package installation patterns across all supported package managers
-- Skips non-installation commands
-- Queries Endor Labs' malware database for the package(s) being installed
-- Denies command execution if malware is detected
-- Allows clean packages to be installed
-
-**Input** (JSON via stdin):
-```json
-{
-  "command": "npm install lodash@4.17.21"
-}
-```
-
-**Output** (JSON to stdout):
-```json
-{
-  "permission": "allow|deny",
-  "user_message": "Status message shown to user",
-  "agent_message": "Status message for the agent"
-}
-```
-
-**Supported Command Patterns**:
-| Package Manager | Command Pattern | Ecosystem |
-|----------------|-----------------|-----------|
-| npm | `npm install\|i\|add <package>@<version>` | npm |
-| yarn | `yarn add <package>@<version>` | npm |
-| pnpm | `pnpm add\|install\|i <package>@<version>` | npm |
-| bun | `bun add\|install\|i <package>@<version>` | npm |
-| pip | `pip\|pip3 install <package>==<version>` | pypi |
-| pip (via python) | `python -m pip install <package>==<version>` | pypi |
-| poetry | `poetry add <package>@<version>` or `<package>==<version>` | pypi |
-| pipenv | `pipenv install <package>==<version>` | pypi |
-| uv | `uv pip install <package>==<version>` or `uv add <package>==<version>` | pypi |
-| go | `go get\|install <package>@<version>` | go |
-| cargo | `cargo add\|install <package>@<version>` or `--version <version>` | cargo |
-| composer | `composer require <package>:<version>` | packagist |
-| maven | `mvn ... -Dartifact=<groupId>:<artifactId>:<version>` | maven |
-
----
-
-### 3. stop Hook (`session-end.sh`)
-
-**Purpose**: Reports any malware detected during the session via a followup message.
-
-**Trigger**: Fires at the end of a Cursor agent session
-
-**Behavior**:
-- Checks if `./malware_detected_packages_<generation_id>.txt` exists
-- Reads the list of detected malware packages
-- Sends a followup message to inform the agent about detected malware
-- Advises the agent not to use the flagged packages
-- Cleans up the detection file after reporting
-
-**Output** (JSON to stdout):
-```json
-{
-  "followup_message": "detected malware in the following packages: package@version you should not use these packages"
-}
-```
-
----
-
-## Supported Manifest Files (afterFileEdit)
-
-The afterFileEdit hook scans these dependency manifest files for malware:
-
-| Manifest File | Ecosystem | Dependencies Extracted |
-|--------------|-----------|----------------------|
+| Manifest | Ecosystem | Extracted |
+|---------|-----------|-----------|
 | `package.json` | npm | `dependencies`, `devDependencies` |
-| `package-lock.json` | npm | (detected but limited parsing) |
-| `requirements.txt` | pypi | Package names with versions |
-| `go.mod` | go | Module dependencies |
-| `Cargo.toml` | cargo | Crate dependencies |
-| `pom.xml` | maven | `<dependency>` blocks |
-| `composer.json` | packagist | `require` dependencies |
+| `package-lock.json` | npm | limited parsing |
+| `requirements.txt` | pypi | `name==version` lines |
+| `go.mod` | go | module deps |
+| `Cargo.toml` | cargo | crate deps (best-effort) |
+| `composer.json` | packagist | `require` |
+| `pom.xml` | maven | supported when `pom.xml` is at repo root |
 
-**Note:** The following manifest files are commonly used but **not yet supported**:
+Not yet supported (manifests / lock files):
+
 - Lock files: `yarn.lock`, `pnpm-lock.yaml`, `poetry.lock`, `Cargo.lock`, `go.sum`, `composer.lock`, `gradle.lockfile`
 - Python: `Pipfile`, `Pipfile.lock`, `pyproject.toml`
 - Java/Gradle: `build.gradle`, `build.gradle.kts`
 
-## How It Works
+### `beforeShellExecution` (`.cursor/hooks/shell-malware-audit-hook.sh`)
 
-### Endor Labs Integration
+- **When it runs**: before *every* shell command; the hook only acts when it detects an installation pattern.
+- **What it does**: extracts the package + version and denies the command if Endor Labs returns `status: MALWARE`.
+- **Output**: returns Cursor’s allow/deny JSON payload.
 
-All hooks use Endor Labs' `QueryMalware` API to check dependencies:
+Support qualifications:
 
-```bash
-endorctl api create -r QueryMalware -n oss -d '{"spec":{"package_version_names":{"names":["npm://package@version"]}}}'
+- **Command qualification**: only recognized install/add patterns are scanned; non-installation commands are allowed (no-op).
+- **Version required**: detectors currently key off **explicit versions** (e.g. `<pkg>@<ver>` or `<pkg>==<ver>`), so unversioned installs may not be intercepted.
+- **Single-package focus**: patterns are intended for commands specifying one package/version at a time.
+
+Supported package managers (current):
+
+- **JavaScript/Node.js**: npm, yarn, pnpm, bun
+- **Python**: pip, pip3, poetry, pipenv, uv
+- **Go**: `go get`, `go install`
+- **Rust**: `cargo add`, `cargo install` (also supports `--version <version>`)
+- **PHP**: `composer require`
+- **Java/Maven**: `mvn ... -Dartifact=<groupId>:<artifactId>:<version>`
+
+Supported command patterns (current):
+
+| Package manager | Pattern (examples) |
+|---|---|
+| npm | `npm install <pkg>@<ver>` / `npm i <pkg>@<ver>` / `npm add <pkg>@<ver>` |
+| yarn | `yarn add <pkg>@<ver>` |
+| pnpm | `pnpm add <pkg>@<ver>` / `pnpm install <pkg>@<ver>` / `pnpm i <pkg>@<ver>` |
+| bun | `bun add <pkg>@<ver>` / `bun install <pkg>@<ver>` / `bun i <pkg>@<ver>` |
+| pip | `pip install <pkg>==<ver>` / `pip3 install <pkg>==<ver>` / `python -m pip install <pkg>==<ver>` |
+| poetry | `poetry add <pkg>@<ver>` or `poetry add <pkg>==<ver>` |
+| pipenv | `pipenv install <pkg>==<ver>` |
+| uv | `uv pip install <pkg>==<ver>` / `uv add <pkg>==<ver>` |
+| go | `go get <module>@<ver>` / `go install <module>@<ver>` |
+| cargo | `cargo add <crate>@<ver>` / `cargo install <crate>@<ver>` / `cargo add <crate> --version <ver>` |
+| composer | `composer require <pkg>:<ver>` |
+| maven | `mvn ... -Dartifact=<groupId>:<artifactId>:<ver>` |
+
+Example input:
+
+```json
+{ "command": "npm install lodash@4.17.21" }
 ```
 
-The API returns detailed malware information including:
-- **Status**: `MALWARE`, `NOT_MALWARE`, or `NOT_FOUND`
-- **Summary**: Brief description of the malware
-- **Reasons**: Detailed explanations of why the package is flagged
-- **References**: Links to security advisories and package information
+Example deny output:
 
-### Ecosystem Prefixes
-
-Dependencies are identified using ecosystem prefixes when querying the Endor Labs API:
-
-| Prefix | Ecosystem | Example | Used By |
-|--------|-----------|---------|---------|
-| `npm://` | npm/yarn/pnpm/bun | `npm://express@4.18.0` | Both hooks |
-| `pypi://` | pip/poetry/pipenv/uv | `pypi://requests@2.31.0` | Both hooks |
-| `go://` | Go modules | `go://github.com/gin-gonic/gin@v1.9.0` | Both hooks |
-| `cargo://` | Rust crates | `cargo://serde@1.0.0` | Both hooks |
-| `maven://` | Maven (shell commands) | `maven://groupId:artifactId@version` | Shell hook |
-| `mvn://` | Maven (pom.xml edits) | `mvn://groupId:artifactId:version` | File edit hook |
-| `packagist://` | Composer/PHP | `packagist://laravel/framework@10.0.0` | Both hooks |
-
-**Note:** The following ecosystems are supported by Endor Labs but not yet implemented in these hooks:
-- `gem://` - RubyGems
-- `nuget://` - NuGet (.NET)
-
-## Security Policy
-
-### Blocking Conditions
-Hooks block operations when:
-- **Condition A**: `verdict` field equals `"malware"`
-- **Condition B**: Any hit has `status` field equals `"MALWARE"`
-
-### Fail-Open Behavior
-Hooks allow operations to continue when:
-- Service errors occur (`endorctl_error`)
-- Parse errors occur (`parse_error`)
-- Unknown JSON objects are encountered
-- `endorctl` is not installed
-
-## Installation
-
-1. **Copy the hook scripts** to your Cursor hooks directory:
-   ```bash
-   mkdir -p ~/.cursor/hooks
-   cp malware-audit-hook.sh ~/.cursor/hooks/
-   cp shell-malware-audit-hook.sh ~/.cursor/hooks/
-   cp session-end.sh ~/.cursor/hooks/
-   chmod +x ~/.cursor/hooks/*.sh
-   ```
-
-2. **Install dependencies** (BOTH REQUIRED):
-   ```bash
-   # Install jq for JSON parsing
-   # macOS
-   brew install jq
-   
-   # Ubuntu/Debian
-   sudo apt-get install jq
-   
-   # CentOS/RHEL
-   sudo yum install jq
-   
-   # Install endorctl from Endor Labs (ESSENTIAL - hooks won't work without it)
-   # Follow Endor Labs installation instructions
-   # https://docs.api.endorlabs.com/endorctl/install-and-configure/
-   ```
-
-3. **Configure endorctl authentication**:
-   
-   The hooks use `endorctl` directly for API calls. Instal `endorctl`  and setup authentication according to the [endorctl documentation](https://docs.api.endorlabs.com/endorctl/install-and-configure/). In particular follow the `endorctl init` method
-
-4. **Configure Cursor hooks** by creating `~/.cursor/hooks/hooks.json`:
-   ```json
-   {
-     "version": 1,
-     "hooks": {
-       "afterFileEdit": [
-         {
-           "command": "~/.cursor/hooks/malware-audit-hook.sh"
-         }
-       ],
-       "beforeShellExecution": [
-         {
-           "command": "~/.cursor/hooks/shell-malware-audit-hook.sh",
-           "tools": ["terminal"]
-         }
-       ],
-       "sessionEnd": [
-         {
-           "command": "~/.cursor/hooks/session-end.sh"
-         }
-       ]
-     }
-   }
-   ```
-
-5. **Restart Cursor** to activate the hooks
-
-## Testing
-
-### Test afterFileEdit Hook
-
-```bash
-# Test with a clean package.json
-echo '{"file_path": "package.json", "generation_id": "test-123", "edits": [{"new_string": "{\"dependencies\": {\"express\": \"^4.18.0\"}}"}]}' | ./malware-audit-hook.sh
-
-# Test with a known malicious package (nyc-config@0.9.0)
-echo '{"file_path": "package.json", "generation_id": "test-123", "edits": [{"new_string": "{\"dependencies\": {\"nyc-config\": \"0.9.0\"}}"}]}' | ./malware-audit-hook.sh
-```
-
-### Test beforeShellExecution Hook
-
-```bash
-# Test with clean packages across different package managers
-echo '{"command": "npm install express@4.18.0"}' | ./shell-malware-audit-hook.sh
-echo '{"command": "pip install requests==2.31.0"}' | ./shell-malware-audit-hook.sh
-echo '{"command": "cargo add serde@1.0.0"}' | ./shell-malware-audit-hook.sh
-
-# Test with a known malicious package
-echo '{"command": "npm install nyc-config@0.9.0"}' | ./shell-malware-audit-hook.sh
-
-# Test with a non-installation command (should skip)
-echo '{"command": "ls -la"}' | ./shell-malware-audit-hook.sh
-```
-
-### Test sessionEnd Hook
-
-```bash
-# Test with no malware detected
-rm -f ./malware_detected_packages_test-123.txt
-echo '{"generation_id": "test-123"}' | ./session-end.sh
-
-# Test with malware detected
-echo "malicious-pkg@1.0.0" > ./malware_detected_packages_test-123.txt
-echo '{"generation_id": "test-123"}' | ./session-end.sh
-```
-
-### Expected Results
-
-- ✅ Clean dependencies: Edit/command allowed (exit code 0)
-- ❌ Malicious dependencies: Edit/command blocked (exit code 1)
-- ⏭️ Non-dependency files/Non-installation commands: Skipped (exit code 0)
-
-## Output Examples
-
-### afterFileEdit - Clean Dependencies
-```
-Scanning 2 dependencies for malware using Endor Labs...
-Malware audit: 0 findings (2 deps scanned)
-Scanned dependencies:
-  • npm://express@^4.18.0
-  • npm://lodash@^4.17.21
-```
-
-### afterFileEdit - Malware Detected
-```
-Scanning 1 dependencies for malware using Endor Labs...
-🚨 MALWARE DETECTED: npm://nyc-config@0.9.0
-  • Package: nyc-config@0.9.0
-  • Status: MALWARE
-  • Summary: Malicious code in nyc-config (npm)
-  • Reasons:
-    - The package has an install script, which may indicate an attempt to execute arbitrary code.
-    - The package contains code that exfiltrates sensitive data.
-❌ BLOCKING: Malware detected in dependencies. Edit operation cancelled.
-```
-
-### beforeShellExecution - Command Blocked
 ```json
 {
   "permission": "deny",
@@ -344,62 +136,84 @@ Scanning 1 dependencies for malware using Endor Labs...
 }
 ```
 
-### sessionEnd - Malware Summary
+### `stop` (`.cursor/hooks/session-end.sh`)
+
+- **When it runs**: at the end of the agent session.
+- **What it does**: reads `./malware_detected_packages_<generation_id>.txt` (if present) and returns a `followup_message` to the agent, then removes the file.
+
+Support qualifications:
+
+- **Working directory matters**: the summary is read from the current working directory (`./malware_detected_packages_<generation_id>.txt`). If hooks run under different CWDs, the stop hook may not find the file.
+
+## Policy behavior
+
+- **Blocks**: `beforeShellExecution` blocks when Endor Labs reports `status: MALWARE`.
+- **Fail-open**: if `endorctl` is missing, auth is misconfigured, or the API call fails, hooks allow the operation (and emit a warning).
+
+## Installation
+
+Cursor will only run hooks that are declared in a `hooks.json`. The scripts alone are not enough — **config is required**.
+
+### Option A: Use this repo’s `.cursor/hooks.json` (recommended for development)
+
+1. Ensure hook scripts are executable:
+
+```bash
+chmod +x ./.cursor/hooks/*.sh
+```
+
+2. In Cursor, configure hooks using the repo’s `.cursor/hooks.json` (commands are relative and reference `./.cursor/hooks/...`).
+
+   This is the file Cursor uses to know which scripts to run:
+   - `.cursor/hooks.json`
+
+### Option B: Install into `~/.cursor/hooks` (recommended for personal use)
+
+1. Copy scripts:
+
+```bash
+mkdir -p ~/.cursor/hooks
+cp ./.cursor/hooks/*.sh ~/.cursor/hooks/
+chmod +x ~/.cursor/hooks/*.sh
+```
+
+2. Create `~/.cursor/hooks/hooks.json` (adjust paths as needed):
+
 ```json
 {
-  "followup_message": "detected malware in the following packages: nyc-config@0.9.0 you should not use these packages"
+  "version": 1,
+  "hooks": {
+    "beforeShellExecution": [{ "command": "~/.cursor/hooks/shell-malware-audit-hook.sh" }],
+    "afterFileEdit": [{ "command": "~/.cursor/hooks/malware-audit-hook.sh" }],
+    "stop": [{ "command": "~/.cursor/hooks/session-end.sh" }]
+  }
 }
 ```
 
-## Files
+3. Restart Cursor.
 
-| File | Hook Type | Description |
-|------|-----------|-------------|
-| `malware-audit-hook.sh` | afterFileEdit | Scans edited dependency files |
-| `shell-malware-audit-hook.sh` | beforeShellExecution | Intercepts package installation commands |
-| `session-end.sh` | sessionEnd | Reports session malware summary |
-| `hooks.json` | Configuration | Cursor hooks configuration |
-| `README.md` | Documentation | This file |
+## Quick test (without Cursor)
 
-## Requirements
+```bash
+# afterFileEdit: clean
+echo '{"file_path":"package.json","generation_id":"test-123","edits":[{"new_string":"{\"dependencies\":{\"express\":\"^4.18.0\"}}"}]}' \
+  | ./.cursor/hooks/malware-audit-hook.sh
 
-- Bash 4.0 or later
-- `jq` for JSON parsing
-- `endorctl` CLI tool from Endor Labs for malware detection (**ESSENTIAL**)
-- Valid Endor Labs authentication
+# beforeShellExecution: blocks known malware example
+echo '{"command":"npm install nyc-config@0.9.0"}' \
+  | ./.cursor/hooks/shell-malware-audit-hook.sh
 
-## Security Considerations
-
-- Hooks fail open on errors to avoid blocking legitimate development work
-- All malware detection is performed by the Endor Labs external service
-- Hooks only enforce policy based on service responses
-- No sensitive data is logged or stored by the hooks themselves
-- Authentication is handled by `endorctl` using its standard authentication mechanisms
+# stop: summarizes detections (expects the malware_detected_packages_* file in CWD)
+echo '{"generation_id":"test-123"}' \
+  | ./.cursor/hooks/session-end.sh
+```
 
 ## Troubleshooting
 
-### Common Issues
-
-1. **jq not found**: Install jq using your package manager
-2. **Permission denied**: Make sure scripts are executable (`chmod +x`)
-3. **endorctl not found**: Install endorctl and ensure it's in PATH
-4. **API errors**: Verify Endor Labs authentication with `endorctl login` or check environment variables
-5. **Hooks not triggering**: Check `~/.cursor/hooks/hooks.json` configuration
-
-### Debug Mode
-
-To debug any hook, add `set -x` at the beginning of the script to enable verbose output:
-
-```bash
-#!/bin/bash
-set -x  # Add this line for debug output
-# ... rest of script
-```
-
-### Log Files
-
-- `shell-malware-audit-hook.sh` logs API errors to `/tmp/endorctl.log`
-- Detected malware packages are recorded in `./malware_detected_packages_<generation_id>.txt` (cleaned up at session end)
+- **`jq: command not found`**: install `jq` and restart Cursor.
+- **`endorctl` missing / auth failures**: run `endorctl init` and verify your org credentials.
+- **Hooks not triggering**: confirm your `hooks.json` is in the correct location and paths are executable.
+- **API error logs**: the shell hook writes stderr from `endorctl` to `/tmp/endorctl.log`.
 
 ## Architecture
 
